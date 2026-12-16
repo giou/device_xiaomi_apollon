@@ -274,7 +274,14 @@ jobs:
         if [ -e /sys/module/zswap/parameters/enabled ]; then
           echo 1 | sudo tee /sys/module/zswap/parameters/enabled >/dev/null 2>&1 || true
         fi
-        echo "zswap: $(cat /sys/module/zswap/parameters/enabled 2>/dev/null || echo 'n/a') (enabled; compressor $(cat /sys/module/zswap/parameters/compressor 2>/dev/null || echo n/a))"
+        # 2026-12-16: the 20% default pool (3.1 GB of 16 GB) hit its cap on the
+        # legs that did finish (1636 and 258 limit hits; 36 GB written back to
+        # disk). At the observed ~4.8x compression a 35% pool holds ~26 GB of
+        # swapped pages compressed in RAM instead of streaming them to disk.
+        if [ -e /sys/module/zswap/parameters/max_pool_percent ]; then
+          echo 35 | sudo tee /sys/module/zswap/parameters/max_pool_percent >/dev/null 2>&1 || true
+        fi
+        echo "zswap: $(cat /sys/module/zswap/parameters/enabled 2>/dev/null || echo 'n/a') (enabled; compressor $(cat /sys/module/zswap/parameters/compressor 2>/dev/null || echo n/a); max_pool_percent=$(cat /sys/module/zswap/parameters/max_pool_percent 2>/dev/null || echo n/a))"
         # Only the agent protection below is kept: take the Runner.*
         # processes out of the OOM victim pool so a spike kills a build
         # process (visible, retryable) instead of the process that reports
