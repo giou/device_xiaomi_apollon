@@ -614,6 +614,50 @@ jobs:
         echo "adbd TLS port patch applied:"
         grep -n 'new TlsServer' "${ADBWIFI}"
 
+    - name: Forward GOMEMLIMIT to the soong_build analysis process
+      # soong_ui starts the bootstrap ninja that builds and runs soong_build
+      # (the build's memory peak) with `env -i` — blueprint bootstrap.go — so a
+      # GOMEMLIMIT exported for the step never reaches it (Oct 2026: the
+      # monitor's /proc/<pid>/environ soong-env line was empty with
+      # GOGC/GOMEMLIMIT/GODEBUG set). Forward the Go runtime tuning vars
+      # through PrimaryBuilderInvocation.Env, the channel soong already uses
+      # for GODEBUG in debug mode. Fail loud if the seam moves so a manifest
+      # sync cannot silently drop the cap.
+      run: |
+        set -euo pipefail
+        SOONGGO="${GITHUB_WORKSPACE}/OrangeFox/fox_${MANIFEST_BRANCH}/build/soong/ui/build/soong.go"
+        if [[ ! -f "${SOONGGO}" ]]; then
+          echo "::error::${SOONGGO} missing - soong UI layout changed, review manually."
+          exit 1
+        fi
+        python3 - "${SOONGGO}" <<'PY'
+        import sys
+        path = sys.argv[1]
+        src = open(path).read()
+        if '"GOMEMLIMIT"' in src:
+            print("soong GOMEMLIMIT forwarder already present")
+            sys.exit(0)
+        anchor = "\tinvocationEnv := make(map[string]string)\n"
+        if src.count(anchor) != 1:
+            sys.exit("anchor line found %d times in %s" % (src.count(anchor), path))
+        forward = (
+            "\t// Forward the caller's Go runtime tuning: blueprint runs the\n"
+            "\t// primary builder under `env -i`, so GOMEMLIMIT/GOGC/GODEBUG\n"
+            "\t// would not reach soong_build otherwise.\n"
+            '\tfor _, k := range []string{"GOMEMLIMIT", "GOGC", "GODEBUG"} {\n'
+            '\t\tif v, ok := config.Environment().Get(k); ok && v != "" {\n'
+            "\t\t\tinvocationEnv[k] = v\n"
+            "\t\t}\n"
+            "\t}\n"
+        )
+        src = src.replace(anchor, anchor + forward, 1)
+        open(path, "w").write(src)
+        print("forwarded GOMEMLIMIT/GOGC/GODEBUG into PrimaryBuilderInvocation.Env")
+        PY
+        grep -q '"GOMEMLIMIT"' "${SOONGGO}" \
+          || { echo "::error::soong GOMEMLIMIT forwarder did not apply - source changed, review manually."; exit 1; }
+        grep -n 'GOMEMLIMIT' "${SOONGGO}"
+
     - name: Resolve kernel cache key
       id: kernel-key
       # The kernel is variant-independent and only changes when LineageOS
