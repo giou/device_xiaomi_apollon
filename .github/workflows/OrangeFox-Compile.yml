@@ -766,6 +766,14 @@ jobs:
         # (v11: Magisk override via env worked, AromaFM drop via tree did not),
         # so pass this one through the same proven env channel.
         FOX_DELETE_AROMAFM: '1'
+        # soong_build is the whole build's memory peak: 30 GB footprint (13 GB
+        # RSS + 25-27 GB swapped) on the 15.98 GB runner (resource-usage CSVs,
+        # 2026-12-16). It's a Go program with the default GOGC=100 heap target
+        # of 2x live, so the soft limit stops that doubling: 13 GiB leaves
+        # ~3 GB for the OS and page cache and should remove most of the 25 GB
+        # of swap traffic. If the analysis phase slows down badly (baseline
+        # 17-30 min) the live heap is near 15 GB and the limit goes to 15 GiB.
+        GOMEMLIMIT: '13GiB'
       run: |
         # NOTE: Do NOT use `set -u` here - AOSP build/envsetup.sh is not
         # nounset-clean (references $TOP, $ZSH_VERSION unbound) and fails
