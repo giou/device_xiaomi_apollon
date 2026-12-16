@@ -51,8 +51,9 @@ jobs:
       KERNEL_BASE: 6b34d24765327d746074c8e53b5ad0d24a51acc7
       KERNEL_BRANCH: lineage-24.0
       VENDOR_SINCE: 2026-10-12
-      VOLDS_BASE: 953de9608eb78380b3c4e39e801c2bc0af7dbddc
+      VOLDS_BASE: 2e185f2626          # merged 2026-12-16: dynamic fscrypt policy, v4 blobs, key caching, weaver fix
       RECOVERY_BASE: 0f7831d3240f4c3925a0b5fd7d2c907ddf8704c2
+      # fox_16.0-new is a parallel line (239 behind, 2618 files); -new is not our base. RECOVERY_BASE stays fox_16.0 until a merge decision is made.
       MANIFEST_PIN: c5bc4610ea5ace4b2d1f74278b99574e93adf6f8
       FOXCLI_BASE: ce8125d5dba50b3c03e8c674221206bb7ce5c705
     steps:
