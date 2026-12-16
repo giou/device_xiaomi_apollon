@@ -326,6 +326,13 @@ jobs:
             sudo sed -i "s|${DEFAULT_MIRROR}|${BEST_MIRROR}|g" "${SOURCES}"
           fi
         fi
+        # GitHub's runner image ships third-party apt lists (e.g.
+        # packages.microsoft.com) that can 403 from runners
+        # ("Failed to fetch .../microsoft-prod/.../InRelease 403") and abort
+        # the whole update with exit 100. This build only needs the Ubuntu
+        # archive, so keep ubuntu.sources and drop the rest (2026-12-16).
+        sudo find /etc/apt/sources.list.d -maxdepth 1 -type f \
+          ! -name 'ubuntu.sources' -delete
         sudo apt-get update -qq
         sudo apt-get install -y -qq ccache
         timeout 120 git clone --depth=1 https://gitlab.com/OrangeFox/misc/scripts.git -b master
